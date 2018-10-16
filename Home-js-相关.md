@@ -9,9 +9,12 @@
 * JavaScript 异步流程控制
 * JavaScript 设计模式
 
+##  js之 语法解析
+
+http://esprima.org/demo/parse.html#
+
 ##  js之 引擎
-~~~
-// 不懂V8引擎，敢说会js
-// first 整体概览
+
+不懂V8引擎，敢说会js
+first 整体概览
 https://zhuanlan.zhihu.com/p/27628685
-~~~
