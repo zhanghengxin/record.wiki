@@ -42,7 +42,7 @@ make -C out BUILDTYPE=Debug -j 4
 
 过程。。。一般般
 就是时间慢
-有问题，请留言
+有问题，请在isses中留言
 
 
 
