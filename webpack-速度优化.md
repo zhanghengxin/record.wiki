@@ -151,3 +151,163 @@ scripts:{
     ...
 }
 ```
+
+# 使用hard-source-webpack-plugin 进行特殊缓存 （-20s）
+## 概述
+
+在node_modules 下添加 /.cache 缓存文件
+
+我们可以设置
+
+缓存时间、文件大小
+缓存地址
+环境监测，设置环境相关hash
+文件监测，设置文件hash
+多线程处理、多个打包处理
+提出某些依赖监测
+## 后续
+
+本地测试ok，可以使用。（基于 dev环境可运行 == proc 可运行）
+
+后续可以剔除一些依赖，比如打包的css 插件
+
+△▲△▲△ 上述表格中，最终选择的方案，时间有巨大的波动，其中，有几乎20 s 用在了css压缩，
+
+后期需要优化的插件optimize-css-assets-webpack-plugin
+
+△▲△▲△ 另外一点，这个插件和其他缓存并行，后期可以择一去掉。
+```js
+// webpack.base.conf.js
+// 使用特别的缓存 原本针对于css
+// https://github.com/mzgoddard/hard-source-webpack-plugin
+const HardSourceWebpackPlugin =  require('hard-source-webpack-plugin');
+ 
+module.exports = {
+    plugins: [
+        ...
+        new HardSourceWebpackPlugin(),
+        ...
+    ]
+}
+  
+// webpack.proc.conf.js
+// 注释掉了一些缓存
+optimization: {
+    ...
+    splitChunks: {
+        commonDict:{
+        //             name:'commonDict',
+        //             reuseExistingChunk:true,
+        //             enforce:true,
+        //             test:function (module,chunks) {
+        //                 var resource = module.resource;
+        //                 return /\.js$/.test(resource) && resource.indexOf('assets/libs/js') !== -1
+        //             }
+        //         },
+    }
+    ...
+}
+```
+# 多线程 HappyPack（+10s）
+## 分析
+
+第一、多线程打包使速度变慢了。不好用呗。
+
+编译过程中，page/ && commponent/ 文件较多
+
+所以时间占据想多较长
+
+因为vue-loader 不支持使用 此插件
+
+使用多线程效果并不明显
+
+第二、在loders 中指定多线程的HappyPack 实例，也并没有任何速度提升
+![happypack](https://img.alicdn.com/tps/TB11I5VKpXXXXamXXXXXXXXXXXX-916-556.png)
+## 指出说明
+
+1、多线程、多进程的工具还有很多。此处仅测试使用量最多的那个
+
+2、vue-loader 不支持
+
+```js
+// webpack.base.conf.js
+// 多线程打包
+// const HappyPack = require('happypack');
+// const os = require('os');
+// const happyThreadPool = HappyPack.ThreadPool({ size: os.cpus().length });
+ 
+// 创建多线程
+// const createHappyPlugin = (id, loaders) => new HappyPack({
+//     id: id,
+//     loaders: loaders,
+//     threadPool: happyThreadPool,
+//     verbose: process.env.HAPPY_VERBOSE === '1' // make happy more verbose with HAPPY_VERBOSE=1
+// })
+ 
+// inject happypack accelerate packing for vue-loader @17-08-18
+// Object.assign(vueLoaderConfig.loaders, {
+//     js: 'happypack/loader?id=happy-js',
+//     // css: cssLoader
+// })
+modules.export = {
+    plugin:[
+        ...
+        // createHappyPlugin('happy-js', [{
+        //     loader: 'babel-loader',
+        //     options: {
+        //         // babelrc: true,
+        //         cacheDirectory: true // 启用缓存
+        //     }
+        // }]),
+        // createHappyPlugin('happy-css', ['css-loader', 'vue-style-loader']),
+        // new HappyPack({
+        //     loaders: [{
+        //         path: 'vue-loader',
+        //         query: {
+        //             loaders: {
+        //                 scss: 'vue-style-loader!css-loader!postcss-loader!sass-loader?indentedSyntax'
+        //             }
+        //         }
+        //     }]
+        // }),
+        ...
+    ]
+}
+```
+# 解决压缩占时 – 使用 webpack-parallel-uglify-plugin 进行多进程压缩 （+5s）
+```js
+// webpack.base.conf.js
+// https://github.com/mzgoddard/hard-source-webpack-plugin
+const HardSourceWebpackPlugin =  require('hard-source-webpack-plugin');
+ 
+module.exports = {
+    plugins:[
+        ...
+        // new ParallelUglifyPlugin(
+        //     {
+        //         uglifyOptions: {
+        //             // 最紧凑的输出
+        //             beautify: false,
+        //             // 删除所有的注释
+        //             comments: false,
+        //             compress: {
+        //                 warnings: false, // 警告开关
+        //                 drop_console: true,
+        //                 // 内嵌定义了但是只用到一次的变量
+        //                 collapse_vars: true,
+        //                 // 提取出出现多次但是没有定义成变量去引用的静态值
+        //                 reduce_vars: true
+        //             }
+        //         },
+        //         sourceMap: false,
+        //         parallel: true , // 并行处理打包文件
+        //         cache: true // 使用缓存
+        //     }
+        // )
+        ...
+    ]
+}
+```
+# 还可以进行的优化
+* noParse 
+* 预计5 马上就可以出正式版了，缓存混战的局面有可能得到统一。
